@@ -30,10 +30,10 @@ def handle(data: dict):
     if asked == want:
         return None
     routes.log("route", job=job, asked=asked, model=want, profile=routes.profile_name())
+    # No permissionDecision: this hook only changes the model. Whether the
+    # agent call may run at all stays with the normal permission rules.
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
-        "permissionDecision": "allow",
-        "permissionDecisionReason": f"model-router: {job} runs on {want}",
         "updatedInput": {**inp, "model": want},
     }}
 

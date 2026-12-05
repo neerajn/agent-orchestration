@@ -11,7 +11,7 @@ def out(result):
 def test_router_rewrites_model_and_keeps_other_fields(hook):
     r = out(hook("agent_router.py", {"tool_input": {
         "subagent_type": "model-router:log-reader", "model": "opus", "prompt": "p", "description": "d"}}))
-    assert r["permissionDecision"] == "allow"
+    assert "permissionDecision" not in r  # routing must never approve a call by itself
     assert r["updatedInput"] == {"subagent_type": "model-router:log-reader", "model": "haiku",
                                  "prompt": "p", "description": "d"}
 
