@@ -1,0 +1,11 @@
+{
+  "_note": "USD per million tokens, from platform.claude.com pricing on 2026-12-05. Cache-write multipliers are an assumption (1.25x input for 5-minute, 2x for 1-hour); edit if the pricing page differs. On a subscription these are notional costs, useful for comparing models, not a bill.",
+  "cache_write_multiplier": {"5m": 1.25, "1h": 2.0},
+  "tiers": {
+    "fable":  {"input": 8.0, "output": 40.0, "cache_read": 0.20},
+    "opus":   {"input": 4.0, "output": 20.0, "cache_read": 0.20},
+    "sonnet": {"input": 2.0, "output": 10.0, "cache_read": 0.10},
+    "haiku":  {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+    "other":  {"input": 0.0, "output": 0.0, "cache_read": 0.0}
+  }
+}

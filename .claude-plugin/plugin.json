@@ -1,0 +1,5 @@
+{
+  "name": "model-router",
+  "version": "0.1.0",
+  "description": "Routes each kind of job to the cheapest model that does it well, keeps noisy output out of the main context, and reports token usage."
+}

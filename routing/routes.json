@@ -1,0 +1,28 @@
+{
+  "_note": "Tool-neutral routing table. Jobs are keyed by agent name. Profiles change tiers and thresholds, not structure.",
+  "tier_order": ["haiku", "sonnet", "opus"],
+  "jobs": {
+    "Explore":     {"model": "haiku",  "effort": "low",    "purpose": "search and code navigation"},
+    "log-reader":  {"model": "haiku",  "effort": "low",    "purpose": "logs, stack traces, large JSON/CSV"},
+    "file-reader": {"model": "haiku",  "effort": "low",    "purpose": "large or non-code files, PDFs, docs"},
+    "runner":      {"model": "haiku",  "effort": "low",    "purpose": "run tests and builds, report failures"},
+    "grunt":       {"model": "haiku",  "effort": "low",    "purpose": "existing low-judgement agent"},
+    "implementer": {"model": "sonnet", "effort": "medium", "purpose": "implement a planned task"},
+    "reviewer":    {"model": "opus",   "effort": "high",   "purpose": "review and architecture, read-only"}
+  },
+  "profiles": {
+    "context": {"read_max_lines": 400, "read_max_bytes": 65536,  "compress_lines": 150, "bump": {}},
+    "quality": {"read_max_lines": 800, "read_max_bytes": 131072, "compress_lines": 300,
+                "bump": {"Explore": "sonnet", "log-reader": "sonnet", "file-reader": "sonnet"}},
+    "speed":   {"read_max_lines": null, "read_max_bytes": 262144, "compress_lines": 150, "bump": {}}
+  },
+  "read_guard": {
+    "log_extensions": [".log", ".out", ".trace", ".jsonl"],
+    "log_max_lines": 200,
+    "log_max_bytes": 16384,
+    "skip_extensions": [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ipynb"],
+    "retry_window_seconds": 600
+  },
+  "compressor": {"head_lines": 20, "tail_lines": 60, "context_lines": 5, "max_kept_lines": 400, "skip_agents": ["log-reader", "file-reader"]},
+  "escalation": {"window": 20, "threshold": 3, "ticket_seconds": 600}
+}

@@ -1,0 +1,12 @@
+{
+  "name": "agent-orchestration",
+  "description": "Personal marketplace for the model-router plugin",
+  "owner": {"name": "agent-orchestration"},
+  "plugins": [
+    {
+      "name": "model-router",
+      "description": "Routes each kind of job to the cheapest model that does it well, keeps noisy output out of the main context, and reports token usage.",
+      "source": "./"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Run a low-stakes job on a local model (Ollama or LM Studio).
+
+  local-llm digest FILE [--question "..."]   summarise a log or output file
+  local-llm classify "text" --labels a,b,c   pick one label
+  local-llm status                           providers, models, opt-in state
+
+Only loopback addresses are contacted. A project must opt in by creating
+.claude/model-router.json containing {"externalProviders": ["ollama", "lmstudio"]}.
+Provider detection and fallback follow the pattern in the council skill.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.request
+
+PROVIDERS = {
+    "ollama": {"models": "http://127.0.0.1:11434/api/tags", "chat": "http://127.0.0.1:11434/api/chat"},
+    "lmstudio": {"models": "http://127.0.0.1:1234/v1/models", "chat": "http://127.0.0.1:1234/v1/chat/completions"},
+}
+MAX_CHARS = 24_000  # small local models have small context windows
+ERR = re.compile(r"error|exception|fail|fatal|caused by|traceback", re.I)
+
+
+def http(url, payload=None, timeout=120):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode() if payload else None,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def allowed(start=None):
+    """Providers the nearest project config opts in to, searching upwards from cwd."""
+    d = os.path.abspath(start or os.getcwd())
+    while True:
+        cfg = os.path.join(d, ".claude", "model-router.json")
+        if os.path.isfile(cfg):
+            try:
+                return [p for p in json.load(open(cfg)).get("externalProviders", []) if p in PROVIDERS], cfg
+            except ValueError:
+                return [], cfg
+        if os.path.dirname(d) == d:
+            return [], None
+        d = os.path.dirname(d)
+
+
+def models(provider):
+    try:
+        data = http(PROVIDERS[provider]["models"], timeout=3)
+    except Exception:
+        return []
+    if provider == "ollama":
+        return [m["name"] for m in data.get("models", [])]
+    return [m["id"] for m in data.get("data", [])]
+
+
+def chat(provider, model, system, user):
+    body = {"model": model, "stream": False,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if provider == "ollama":
+        body["options"] = {"temperature": 0}
+        return http(PROVIDERS[provider]["chat"], body)["message"]["content"]
+    body["temperature"] = 0
+    return http(PROVIDERS[provider]["chat"], body)["choices"][0]["message"]["content"]
+
+
+def ask(system, user, want_model=None):
+    providers, cfg = allowed()
+    if not providers:
+        where = f"{cfg} lists no providers" if cfg else "no .claude/model-router.json found in this project"
+        sys.exit(f"local-llm: not enabled for this project ({where}).\n"
+                 'Opt in with: {"externalProviders": ["ollama", "lmstudio"]}')
+    errors = []
+    for p in providers:
+        available = models(p)
+        if not available:
+            errors.append(f"{p}: not running or no models")
+            continue
+        model = want_model if want_model in available else available[0]
+        try:
+            return chat(p, model, system, user).strip() + f"\n\n[local-llm: {p} / {model}]"
+        except Exception as e:
+            errors.append(f"{p}/{model}: {e}")
+    sys.exit("local-llm: no local provider answered.\n  " + "\n  ".join(errors))
+
+
+def excerpt(text):
+    """Fit a long file into a small context: error lines, then head and tail."""
+    if len(text) <= MAX_CHARS:
+        return text
+    lines = text.splitlines()
+    hits = [f"{i + 1}: {l}" for i, l in enumerate(lines) if ERR.search(l)]
+    errs = "\n".join(hits)[: MAX_CHARS // 2]
+    rest = (MAX_CHARS - len(errs)) // 2
+    return (f"[file has {len(lines)} lines; excerpt]\n--- start ---\n{text[:rest]}\n"
+            f"--- lines matching error patterns ---\n{errs}\n--- end ---\n{text[-rest:]}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("digest"); d.add_argument("file"); d.add_argument("--question", default="")
+    c = sub.add_parser("classify"); c.add_argument("text"); c.add_argument("--labels", required=True)
+    sub.add_parser("status")
+    ap.add_argument("--model", default=os.environ.get("MODEL_ROUTER_LOCAL_MODEL"))
+    a = ap.parse_args()
+    if a.cmd == "status":
+        providers, cfg = allowed()
+        print(f"Project opt-in: {providers or 'none'} ({cfg or 'no .claude/model-router.json'})")
+        for p in PROVIDERS:
+            print(f"{p}: {', '.join(models(p)) or 'not running'}")
+        return
+    if a.cmd == "digest":
+        text = open(a.file, errors="replace").read()
+        q = a.question or "What went wrong? Give the first failure and the root cause."
+        print(ask("You summarise logs and command output. Quote error lines exactly. Be brief. "
+                  "If the excerpt does not contain the answer, say so.", f"{q}\n\n{excerpt(text)}", a.model))
+    else:
+        labels = [x.strip() for x in a.labels.split(",") if x.strip()]
+        out = ask(f"Classify the text as exactly one of: {', '.join(labels)}. Reply with the label only.",
+                  a.text, a.model)
+        first = out.splitlines()[0].strip().lower()
+        match = next((l for l in labels if l.lower() in first), None)
+        print(match or f"unclear ({first})")
+
+
+if __name__ == "__main__":
+    main()

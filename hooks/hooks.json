@@ -1,0 +1,16 @@
+{
+  "description": "model-router: route subagent models, nudge large reads to cheap readers, trim long command output, escalate on failure",
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agent_router.py\"", "timeout": 5}]},
+      {"matcher": "Read", "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/read_guard.py\"", "timeout": 5}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/output_compress.py\"", "timeout": 10}]},
+      {"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/escalate.py\"", "timeout": 5}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/triage_hint.py\"", "timeout": 3}]}
+    ]
+  }
+}
